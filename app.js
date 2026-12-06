@@ -35,7 +35,10 @@ async function start() {
   }
 
   function score(results) {
-    const fields = results.flatMap(result => result.fields);
+    const fields = results.flatMap(result => {
+      const fieldIds = new Set(figureMap.get(result.id)?.fields.map(field => field.id));
+      return result.fields.filter(field => fieldIds.has(field.id));
+    });
     return fields.filter(field => field.correct).length + ' из ' + fields.length;
   }
 
