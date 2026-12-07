@@ -35,7 +35,9 @@ export async function request(path, options) {
       return {id, fields:figure.fields.map(field => {
         const value = answers[field.id];
         if (!value || !normalize(value)) throw new Error('Заполните все поля перед проверкой.');
-        const correct = normalize(value) === normalize(field.answer);
+        const normalized = normalize(value);
+        const correct = [field.answer, ...(field.variants ?? [])]
+          .some(answer => normalize(answer) === normalized);
         return {id:field.id, correct, ...(correct ? {} : {answer:field.answer})};
       })};
     });
