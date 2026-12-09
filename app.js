@@ -34,12 +34,56 @@ async function start() {
     app.querySelector('#search').oninput = event => show(event.target.value);
   }
 
-  function score(results) {
+  function tally(results) {
     const fields = results.flatMap(result => {
       const fieldIds = new Set(figureMap.get(result.id)?.fields.map(field => field.id));
       return result.fields.filter(field => fieldIds.has(field.id));
     });
-    return fields.filter(field => field.correct).length + ' из ' + fields.length;
+    return {correct: fields.filter(field => field.correct).length, total: fields.length};
+  }
+
+  function score(results) {
+    const {correct, total} = tally(results);
+    return correct + ' из ' + total;
+  }
+
+  const percent = ({correct, total}) => Math.round(100 * correct / total);
+
+  function recordProgress(results) {
+    const progress = storage.get('progress', {});
+    for (const result of results) {
+      const current = tally([result]);
+      if (!current.total) continue;
+      const previous = progress[result.id];
+      progress[result.id] = {
+        attempts: (previous?.attempts ?? 0) + 1,
+        first: previous?.first ?? current,
+        latest: current,
+        best: !previous || percent(current) >= percent(previous.best) ? current : previous.best,
+      };
+    }
+    storage.set('progress', progress);
+  }
+
+  function showProgress() {
+    const progress = storage.get('progress', {});
+    const completed = figures.filter(figure => Object.hasOwn(progress, figure.id));
+    const details = topics.map(topic => {
+      const items = completed.filter(figure => figure.topic === topic.id);
+      if (!items.length) return '';
+      return '<section class="progress-topic"><h2>' + escape(topic.title) + '</h2><ul class="topics">' +
+        items.map(figure => {
+          const {first, latest, best, attempts} = progress[figure.id];
+          const change = percent(latest) - percent(first);
+          const trend = attempts > 1 ? ' · ' + (change > 0 ? '+' : '') + change + ' п. п.' : '';
+          return '<li><a href="#/figure/' + figure.id + '"><strong>Рис. ' + escape(figure.number) +
+            '</strong><small>Первый раз: ' + percent(first) + '% · Сейчас: ' + percent(latest) + '%' + trend +
+            '</small><small>Лучший: ' + percent(best) + '% · Попытки: ' + attempts + '</small></a></li>';
+        }).join('') + '</ul></section>';
+    }).join('');
+    app.innerHTML = '<div class="page-head"><h1>Мой прогресс</h1><p>Проверено рисунков: ' +
+      completed.length + ' из ' + figures.length + '</p><p>Результаты сохраняются в этом браузере.</p></div>' +
+      (details || '<p>Здесь появятся результаты после первой проверки.</p><div class="actions"><a class="button" href="#/">Выбрать тему</a></div>');
   }
 
   function exercise(figure, ids, index, mode, topic) {
@@ -111,10 +155,12 @@ async function start() {
           })))
         });
         if (random && attempt === quiz) {
+          recordProgress(result);
           quiz.results = result;
           storage.set('quiz', quiz);
           location.hash = '#/quiz/results';
         } else if (!random) {
+          recordProgress(result);
           practiceResults[figure.id] = result;
           if (form.isConnected) render();
         }
@@ -130,6 +176,8 @@ async function start() {
     if (!page) {
       app.innerHTML = '<div class="page-head hero"><h1>Тренажёр по анатомии</h1><p>Выберите тему и подпишите отмеченные структуры на рисунках.</p><div class="actions"><a class="button" href="#/random">Случайный тест</a><a href="#/figures">Открыть все рисунки</a></div></div>' +
         '<h2>Темы</h2><ul class="topics">' + topics.map(topic => '<li><a href="#/topic/' + topic.id + '"><strong>' + escape(topic.title) + '</strong><small>Рисунков: ' + figures.filter(figure => figure.topic === topic.id).length + '</small></a></li>').join('') + '</ul>';
+    } else if (page === 'progress') {
+      showProgress();
     } else if (page === 'figures') {
       list('Все рисунки', figures);
     } else if (page === 'topic' && topicMap.has(id)) {
