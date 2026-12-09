@@ -1,5 +1,5 @@
 const normalize = value => value.normalize('NFC').toLocaleLowerCase('ru').replaceAll('ё', 'е')
-  .replace(/[‐‑–—]/g, '-').replace(/\s+/gu, ' ').trim().replace(/[.,;]+$/, '').trim();
+  .replace(/\s*[-‐‑‒–—−﹣－]\s*/gu, '-').replace(/\s+/gu, ' ').trim().replace(/[.,;]+$/, '').trim();
 
 let catalogPromise;
 function loadCatalog() {
