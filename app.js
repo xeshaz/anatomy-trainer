@@ -191,8 +191,11 @@ async function start() {
       exercise(figure, [id], 0, 'single', topicMap.get(figure.topic));
     } else if (page === 'random') {
       app.innerHTML = '<div class="page-head"><h1>Случайный тест</h1><p>До 10 разных рисунков. Проверка после заполнения всех ответов.</p></div>' +
-        '<form id="settings"><label>Выбор темы<select name="topic"><option value="">Весь атлас</option>' +
-        topics.map(topic => '<option value="' + topic.id + '">' + escape(topic.title) + '</option>').join('') + '</select></label>' +
+        '<form id="settings"><fieldset class="topic-options"><legend>Темы теста</legend>' +
+        '<p>Выберите одну или несколько тем. Если ничего не отметить, тест будет по всему атласу.</p>' +
+        topics.map(topic => '<label><input type="checkbox" name="topic" value="' + topic.id + '"' +
+          (quiz?.topicIds?.includes(topic.id) ? ' checked' : '') + '> ' + escape(topic.title) + '</label>').join('') +
+        '</fieldset>' +
         '<div class="actions"><button>Начать новый тест</button>' +
         (quiz ? '<a href="#/quiz/' + (quiz.results ? 'results">Последний результат' : (quiz.position ?? 1) + '">Продолжить тест') + '</a>' : '') +
         '</div><p role="alert" id="error"></p></form>';
@@ -201,9 +204,10 @@ async function start() {
         const form = event.currentTarget;
         form.querySelector('button').disabled = true;
         try {
-          const ids = await request('/api/random?topic=' + encodeURIComponent(new FormData(form).get('topic')));
-          if (!ids.length) throw new Error('В этой теме нет рисунков для теста.');
-          quiz = {ids, answers:{}, position:1};
+          const selection = new FormData(form);
+          const ids = await request('/api/random?' + new URLSearchParams(selection));
+          if (!ids.length) throw new Error('В выбранных темах нет рисунков для теста.');
+          quiz = {ids, answers:{}, position:1, topicIds:selection.getAll('topic')};
           storage.set('quiz', quiz);
           location.hash = '#/quiz/1';
         } catch (error) {

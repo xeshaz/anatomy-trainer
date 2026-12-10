@@ -1,5 +1,5 @@
 const normalize = value => value.normalize('NFC').toLocaleLowerCase('ru').replaceAll('ё', 'е')
-  .replace(/\s*[-‐‑‒–—−﹣－]\s*/gu, '-').replace(/\s+/gu, ' ').trim().replace(/[.,;]+$/, '').trim();
+  .replace(/\s*[-‐‑‒–—−﹣－]\s*/gu, '-').replace(/,\s*/gu, ', ').replace(/\s+/gu, ' ').trim().replace(/[.,;]+$/, '').trim();
 
 let catalogPromise;
 function loadCatalog() {
@@ -20,8 +20,8 @@ export async function request(path, options) {
   }
 
   if (url.pathname === '/api/random') {
-    const topic = url.searchParams.get('topic');
-    const pool = catalog.figures.filter(figure => figure.fields.length && (!topic || figure.topic === topic));
+    const selectedTopics = new Set(url.searchParams.getAll('topic').filter(Boolean));
+    const pool = catalog.figures.filter(figure => figure.fields.length && (!selectedTopics.size || selectedTopics.has(figure.topic)));
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
